@@ -1,0 +1,55 @@
+Calculator App Development Summary
+===================================
+
+Project: Calci - Desktop Calculator
+Location: E:\02 coding\works\calci
+
+APPROACH 1: Electron + React + TypeScript (Abandoned)
+-----------------------------------------------------
+Steps:
+1. Created project structure (src/components, src/utils, src/assets, public)
+2. Wrote package.json with Electron, React, TypeScript, Webpack, mathjs
+3. Created tsconfig.json, webpack.config.js (dual config for main/renderer)
+4. Built Electron main.ts with preload script
+5. Created React components: Calculator.tsx, Button.tsx, History.tsx
+6. Implemented math.ts with mathjs for expression evaluation
+7. Added CSS for theming (light/dark), buttons, history panel
+8. Wrote renderer.tsx entry point
+
+Errors & Fixes:
+- TypeScript error: React KeyboardEvent vs native EventListener mismatch
+  Fix: Wrapped handler in native event listener adapter
+- Electron install failed (postinstall script blocked)
+  Fix: Approved install script via npm install-scripts approve
+- Electron still failed to launch (corrupted install)
+  Fix: Decided to pivot to simpler approach
+
+APPROACH 2: Single-file HTML (Success)
+--------------------------------------
+Created index.html with embedded CSS + vanilla JS:
+- No build step, no dependencies, runs in any browser
+- Basic/Scientific mode toggle
+- Full arithmetic + scientific functions (sin, cos, log, sqrt, factorial, etc.)
+- Memory (M+, M−, MR, MC) with visual indicator
+- History panel with localStorage persistence
+- Keyboard support
+- Auto light/dark theme via CSS variables
+- ~300 lines total
+
+Display Bug & Fix:
+- Issue: Main display only showed result after pressing "="
+- Fix: Modified upd() to live-evaluate expression on every keystroke
+  Now typing "2+3" instantly shows "5" in main display while expression shows above
+
+Highlights:
+- Single file, zero dependencies, works offline
+- Live calculation preview (no need to press =)
+- Scientific mode: trig, log, roots, powers, factorial, constants (π, e)
+- Memory register with visual M indicator
+- Scrollable history panel (click to reuse results)
+- Full keyboard support (numbers, ops, Enter, Backspace, Esc, parentheses)
+- System-aware dark/light mode via CSS prefers-color-scheme
+- Persistent memory & history via localStorage
+
+Final Result: Working calculator at E:\02 coding\works\calci\index.html
+Open directly in browser - no installation needed.

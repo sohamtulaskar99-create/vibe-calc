@@ -1,0 +1,65 @@
+.calc-button {
+  border: none;
+  border-radius: 8px;
+  font-size: 1.25rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.1s ease;
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calc-button:hover {
+  background: var(--btn-hover);
+  transform: scale(1.02);
+}
+
+.calc-button:active {
+  background: var(--btn-active);
+  transform: scale(0.98);
+}
+
+.calc-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.calc-button.operator {
+  background: var(--operator-bg);
+  color: var(--operator-fg);
+}
+
+.calc-button.operator:hover {
+  background: var(--operator-hover);
+}
+
+.calc-button.operator:active {
+  background: var(--operator-active);
+}
+
+.calc-button.function {
+  background: var(--function-bg);
+  color: var(--function-fg);
+  font-size: 1rem;
+}
+
+.calc-button.function:hover {
+  background: var(--function-hover);
+}
+
+.calc-button.special {
+  background: var(--special-bg);
+  color: var(--special-fg);
+}
+
+.calc-button.special:hover {
+  background: var(--special-hover);
+}
+
+.calc-button.zero {
+  grid-column: span 2;
+}

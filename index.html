@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calci</title>
+  <style>
+    :root {
+      --bg: #fff; --fg: #111; --muted: #888; --border: #ddd;
+      --btn: #f5f5f5; --btn-h: #eee; --op: #ff9f0a; --op-fg: #fff;
+      --fn: #eee; --sp: #ff3b30; --sp-fg: #fff; --acc: #007aff;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#1c1c1e; --fg:#fff; --muted:#8e8e93; --border:#38383a;
+        --btn:#2c2c2e; --btn-h:#3a3a3c; --op:#ff9f0a; --op-fg:#000;
+        --fn:#3a3a3c; --sp:#ff453a; --acc:#0a84ff; }
+    }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:system-ui,sans-serif; }
+    body { background:var(--bg); color:var(--fg); min-height:100vh; display:flex; justify-content:center; padding:2rem; }
+    .calc { width:100%; max-width:360px; background:var(--bg); border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:0 8px 32px rgba(0,0,0,.1); }
+    .header { display:flex; justify-content:space-between; align-items:center; padding:1rem; border-bottom:1px solid var(--border); }
+    .toggle { display:flex; align-items:center; gap:.5rem; font-size:.875rem; color:var(--muted); cursor:pointer; }
+    .sw { width:44px; height:24px; background:var(--border); border-radius:12px; position:relative; }
+    .sw::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; background:#fff; border-radius:50%; transition:transform .2s; }
+    .sw.on { background:var(--acc); } .sw.on::after { transform:translateX(20px); }
+    .mem { font-size:.75rem; font-weight:600; color:var(--acc); padding:.25rem .5rem; border:1px solid var(--acc); border-radius:4px; opacity:.3; transition:opacity .2s; }
+    .mem.on { opacity:1; }
+    .disp { padding:1.5rem 1rem; text-align:right; min-height:80px; }
+    .exp { font-size:1rem; color:var(--muted); font-family:monospace; min-height:1.5rem; overflow-x:auto; }
+    .main { font-size:3.5rem; font-weight:300; font-family:monospace; overflow-x:auto; word-break:break-all; }
+    .hist { max-height:160px; overflow:auto; border-top:1px solid var(--border); display:none; }
+    .hist.show { display:block; }
+    .hist-h { display:flex; justify-content:space-between; padding:.75rem 1rem; font-size:.875rem; color:var(--muted); border-bottom:1px solid var(--border); }
+    .hist-h button { background:none; border:none; color:var(--acc); cursor:pointer; font-size:.75rem; }
+    .hist-item { display:flex; justify-content:space-between; padding:.5rem 1rem; cursor:pointer; font-size:.875rem; }
+    .hist-item:hover { background:var(--btn); }
+    .hist-exp { color:var(--muted); font-family:monospace; }
+    .grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:1rem; }
+    .btn { border:none; border-radius:8px; font-size:1.25rem; font-weight:500; cursor:pointer; background:var(--btn); color:var(--fg); min-height:56px; transition:.1s; }
+    .btn:hover { background:var(--btn-h); transform:scale(1.02); }
+    .btn:active { transform:scale(.98); }
+    .btn:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+    .op { background:var(--op); color:var(--op-fg); }
+    .op:hover { background:#cc7700; }
+    .fn { background:var(--fn); font-size:1rem; }
+    .sp { background:var(--sp); color:var(--sp-fg); }
+    .zero { grid-column:span 2; }
+    .mem-row { grid-column:span 4; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    @media (max-width:400px) { .main { font-size:2.5rem; } .btn { min-height:48px; font-size:1.1rem; } }
+  </style>
+</head>
+<body>
+  <div class="calc" id="calc">
+    <div class="header">
+      <div class="toggle" onclick="toggleMode()">
+        <span id="modeLabel">Scientific</span>
+        <div class="sw" id="sw"></div>
+      </div>
+      <div class="mem" id="mem">M</div>
+    </div>
+    <div class="disp">
+      <div class="exp" id="exp"></div>
+      <div class="main" id="main">0</div>
+    </div>
+    <div class="hist" id="hist">
+      <div class="hist-h">History<button onclick="clearHist()">Clear</button></div>
+      <div class="hist-list" id="histList"></div>
+    </div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <script>
+    const C = { pi:Math.PI, e:Math.E };
+    const FNS = ['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','log','ln','log10','sqrt','cbrt','abs','sign','round','floor','ceil','factorial'];
+    const BASIC = [['C','CE','⌫','÷'],['7','8','9','×'],['4','5','6','−'],['1','2','3','+'],['±','0','.','=']];
+    const SCI = [['sin','cos','tan','(',')'],['asin','acos','atan','π','e'],['log','ln','√','x²','xⁿ'],['sinh','cosh','tanh','n!','|x|']];
+
+    let disp='0', expr='', hist=[], mem=0, sci=false, justEq=false;
+    const $=id=>document.getElementById(id);
+    const fmt=n=>Number.isInteger(n)?n:n.toFixed(10).replace(/\.?0+$/,'');
+    const sanitize=s=>s.replace(/×/g,'*').replace(/÷/g,'/').replace(/π/g,'pi').replace(/e(?![a-z])/g,'e').replace(/\^/g,'^').replace(/√\(/g,'sqrt(').replace(/x²/g,'sq').replace(/xⁿ/g,'^').replace(/n!/g,'factorial(').replace(/\|x\|/g,'abs(').trim();
+    const evalExpr=s=>{try{const r=eval(sanitize(s));return isFinite(r)?r:null;}catch{return null;}};
+    const applyFn=(fn,v)=>{try{let r;switch(fn){case'sin':r=Math.sin(v);break;case'cos':r=Math.cos(v);break;case'tan':r=Math.tan(v);break;case'asin':r=Math.asin(v);break;case'acos':r=Math.acos(v);break;case'atan':r=Math.atan(v);break;case'sinh':r=Math.sinh(v);break;case'cosh':r=Math.cosh(v);break;case'tanh':r=Math.tanh(v);break;case'log':case'ln':r=Math.log(v);break;case'log10':r=Math.log10(v);break;case'sqrt':r=Math.sqrt(v);break;case'cbrt':r=Math.cbrt(v);break;case'abs':r=Math.abs(v);break;case'sign':r=Math.sign(v);break;case'round':r=Math.round(v);break;case'floor':r=Math.floor(v);break;case'ceil':r=Math.ceil(v);break;case'factorial':r=[...Array(v+1).keys()].slice(1).reduce((a,b)=>a*b,1);break;default:return null;}return isFinite(r)?r:null;}catch{return null;}};
+
+    function upd(){const live=evalExpr(expr);$('main').textContent=live!==null?fmt(live):(disp||'0');$('exp').textContent=expr; $('main').scrollLeft=$('main').scrollWidth;}
+    function renderGrid(){const g=$('grid');g.innerHTML='';(sci?SCI:BASIC).forEach((r,ri)=>{r.forEach((b,ci)=>{const btn=document.createElement('button');btn.className='btn'+(b==='0'?' zero':'');btn.textContent=b;let cls='',fn=null;if(['÷','×','−','+'].includes(b)){cls='op';fn=()=>op(b);}else if(b==='C'){cls='sp';fn=clr;}else if(b==='CE'){cls='sp';fn=ce;}else if(b==='⌫'){cls='sp';fn=bs;}else if(b==='='){cls='op';fn=eq;}else if(b==='±'){cls='fn';fn=sg;}else if(['π','e'].includes(b)){cls='fn';fn=()=>cn(b);}else if(FNS.map(f=>f.replace('log10','log').replace('sqrt','√').replace('cbrt','xⁿ').replace('factorial','n!').replace('abs','|x|')).includes(b)||['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh','log','ln','log10','sqrt','cbrt','abs','sign','round','floor','ceil','factorial'].includes(b)){cls='fn';fn=()=>sf(b);}else{fn=()=>num(b);}btn.className+=' '+cls;btn.onclick=fn;g.appendChild(btn);});});const mr=document.createElement('div');mr.className='mem-row';['M+','M−','MR','MC'].forEach(m=>{const b=document.createElement('button');b.className='btn fn';b.textContent=m;b.onclick={'+':ma,'−':ms,'MR':mr,'MC':mc}[m[0]==='M'?m:m[0]];mr.appendChild(b);});g.appendChild(mr);}
+    function num(n){if(justEq||disp==='0'||disp==='Error'){disp=n;expr=n;justEq=false;}else{disp+=n;expr+=n;}upd();}
+    function op(o){const l=expr.slice(-1);if('+-×÷'.includes(l)){expr=expr.slice(0,-1)+o;}else{expr+=o;}upd();}
+    function eq(){const r=evalExpr(expr);if(r===null){disp='Error';expr='';}else{disp=fmt(r);hist.push({e:expr,r:disp});if(hist.length>50)hist.shift();saveHist();expr=disp;justEq=true;renderHist();}upd();}
+    function clr(){disp='0';expr='';justEq=false;upd();}
+    function ce(){disp='0';justEq=false;upd();}
+    function bs(){if(justEq){clr();return;}if(expr.length<=1)clr();else{expr=expr.slice(0,-1);disp=expr||'0';upd();}}
+    function sg(){if(disp!=='0'&&disp!=='Error'){disp=disp[0]==='- '?disp.slice(1):'-'+disp;const m=expr.match(/-?\d*\.?\d+$/);if(m){expr=expr.slice(0,-m[0].length)+disp;}upd();}}
+    function cn(c){const v=C[c];const s=v.toString();if(justEq){disp=s;expr=s;justEq=false;}else{disp+=s;expr+=s;}upd();}
+    function sf(f){const map={sin:'sin(',cos:'cos(',tan:'tan(',asin:'asin(',acos:'acos(',atan:'atan(',sinh:'sinh(',cosh:'cosh(',tanh:'tanh(',log:'log(',ln:'log(',log10:'log10(',sqrt:'sqrt(',cbrt:'cbrt(',abs:'abs(',sign:'sign(',round:'round(',floor:'floor(',ceil:'ceil(',factorial:'factorial('};expr+=map[f]||f+'(';disp=expr;justEq=false;upd();}
+    function ma(){const v=parseFloat(disp);if(!isNaN(v)){mem+=v;saveMem();$('mem').classList.add('on');}}
+    function ms(){const v=parseFloat(disp);if(!isNaN(v)){mem-=v;saveMem();$('mem').classList.toggle('on',mem!==0);}}
+    function mr(){disp=fmt(mem);expr=fmt(mem);justEq=false;upd();}
+    function mc(){mem=0;saveMem();$('mem').classList.remove('on');}
+    function toggleMode(){sci=!sci;$('sw').classList.toggle('on',sci);$('modeLabel').textContent=sci?'Basic':'Scientific';renderGrid();}
+    function saveHist(){localStorage.setItem('calci-h',JSON.stringify(hist));}
+    function saveMem(){localStorage.setItem('calci-m',mem.toString());}
+    function renderHist(){const l=$('histList');l.innerHTML=hist.slice().reverse().map((h,i)=>`<div class="hist-item" onclick="useHist('${h.r}')"><span class="hist-exp">${h.e}</span><span class="hist-result">= ${h.r}</span></div>`).join('');$('hist').classList.toggle('show',hist.length>0);}
+    function useHist(v){disp=v;expr=v;justEq=false;upd();}
+    function clearHist(){hist=[];saveHist();renderHist();}
+
+    document.addEventListener('keydown',e=>{const k=e.key;if(k>='0'&&k<='9'){e.preventDefault();num(k);}else if(k==='.'){e.preventDefault();if(justEq){disp='0.';expr='0.';justEq=false;}else if(!expr.match(/\d*\.?\d*$/)[0].includes('.')){disp+='.';expr+='.';}upd();}else if(k==='+'){e.preventDefault();op('+');}else if(k==='-'){e.preventDefault();op('−');}else if(k==='*'){e.preventDefault();op('×');}else if(k==='/'){e.preventDefault();op('÷');}else if(k==='Enter'||k==='='){e.preventDefault();eq();}else if(k==='Backspace'){e.preventDefault();bs();}else if(k==='Escape'){e.preventDefault();clr();}else if(k==='('||k===')'){e.preventDefault();expr+=k;disp=expr;upd();}});
+
+    const h=JSON.parse(localStorage.getItem('calci-h')||'[]');if(h.length){hist=h;renderHist();}
+    const m=parseFloat(localStorage.getItem('calci-m')||'0');if(m){mem=m;$('mem').classList.add('on');}
+    renderGrid();
+  </script>
+</body>
+</html>
